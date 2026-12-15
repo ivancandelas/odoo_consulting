@@ -1,7 +1,7 @@
 {
     "name": "Actas de Reunión - Reporte QWeb",
     "summary": "Reporte PDF profesional para actas de reunión.",
-    "version": "18.0.1.0.0",
+    "version": "19.0.1.0.0",
     "license": "LGPL-3",
     "author": "Ivan Candelas",
     "website": "https://nxscore.mx",

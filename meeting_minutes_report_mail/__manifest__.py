@@ -1,7 +1,7 @@
 {
     "name": "Actas de Reunión - Envío por Correo",
     "summary": "Envía el acta de reunión al cliente por email con el PDF adjunto.",
-    "version": "18.0.1.0.0",
+    "version": "19.0.1.0.0",
     "license": "LGPL-3",
     "author": "Ivan Candelas",
     "website": "https://nxscore.mx",

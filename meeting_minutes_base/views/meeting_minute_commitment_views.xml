@@ -72,7 +72,7 @@
                 <filter string="Cumplidos" name="done" domain="[('state','=','done')]"/>
                 <filter string="Vencidos" name="overdue"
                         domain="[('due_date','&lt;',context_today().strftime('%Y-%m-%d')),('state','in',('pending','in_progress'))]"/>
-                <group expand="0" string="Agrupar por">
+                <group>
                     <filter string="Acta" name="group_meeting" context="{'group_by':'meeting_id'}"/>
                     <filter string="Estado" name="group_state" context="{'group_by':'state'}"/>
                     <filter string="Responsable" name="group_responsible_partner"

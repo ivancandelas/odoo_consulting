@@ -222,23 +222,22 @@ class HourWallet(models.Model):
     def _compute_hours_consumed(self):
         """Recalcula consumo, saldo, %, y flag de saldo bajo.
 
-        Se usa read_group para rendimiento en consultas por batch. El groupby
+        Se usa _read_group para rendimiento en consultas por batch. El groupby
         adicional por `is_billable` permite obtener los desgloses facturable
         y no facturable en una sola query.
         """
         billable_by_wallet = {}
         non_billable_by_wallet = {}
         if self.ids:
-            groups = self.env["account.analytic.line"].read_group(
+            groups = self.env["account.analytic.line"]._read_group(
                 domain=[("hour_wallet_id", "in", self.ids)],
-                fields=["unit_amount:sum"],
                 groupby=["hour_wallet_id", "is_billable"],
-                lazy=False,
+                aggregates=["unit_amount:sum"],
             )
-            for g in groups:
-                wallet_id = g["hour_wallet_id"][0]
-                amount = g["unit_amount"] or 0.0
-                if g.get("is_billable"):
+            for wallet, is_billable, amount in groups:
+                wallet_id = wallet.id
+                amount = amount or 0.0
+                if is_billable:
                     billable_by_wallet[wallet_id] = (
                         billable_by_wallet.get(wallet_id, 0.0) + amount
                     )
@@ -276,12 +275,12 @@ class HourWallet(models.Model):
     def _compute_timesheet_count(self):
         data = {}
         if self.ids:
-            groups = self.env["account.analytic.line"].read_group(
+            groups = self.env["account.analytic.line"]._read_group(
                 [("hour_wallet_id", "in", self.ids)],
                 ["hour_wallet_id"],
-                ["hour_wallet_id"],
+                ["__count"],
             )
-            data = {g["hour_wallet_id"][0]: g["hour_wallet_id_count"] for g in groups}
+            data = {wallet.id: count for wallet, count in groups}
         for rec in self:
             rec.timesheet_count = data.get(rec.id, 0)
 

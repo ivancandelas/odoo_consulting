@@ -14,7 +14,7 @@ class HourWalletType(models.Model):
     active = fields.Boolean(default=True)
     color = fields.Integer()
 
-    _sql_constraints = [
-        ("hour_wallet_type_code_uniq", "unique(code)",
-         "El código del tipo de bolsa debe ser único."),
-    ]
+    _hour_wallet_type_code_uniq = models.Constraint(
+        "unique(code)",
+        "El código del tipo de bolsa debe ser único.",
+    )

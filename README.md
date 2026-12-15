@@ -1,10 +1,10 @@
 [![License: LGPL-3](https://img.shields.io/badge/licence-LGPL--3-blue.svg)](https://www.gnu.org/licenses/lgpl-3.0-standalone.html)
-[![Odoo 18](https://img.shields.io/badge/odoo-18.0-875A7B.svg)](https://www.odoo.com/documentation/18.0/)
+[![Odoo 19](https://img.shields.io/badge/odoo-19.0-875A7B.svg)](https://www.odoo.com/documentation/19.0/)
 
 Odoo Consulting Modules
 ============
 
-Conjunto de módulos para Odoo 18 enfocados en la operación interna de
+Conjunto de módulos para Odoo 19 enfocados en la operación interna de
 consultorías y equipos de servicios profesionales: gestión de bolsas de
 horas vendidas a clientes y documentación estructurada de reuniones
 (actas, compromisos, seguimientos).
@@ -37,7 +37,7 @@ micro-módulos: el núcleo funciona de forma autónoma y cada integración
 Instalación
 ===========
 
-1. Clonar el repositorio dentro de la carpeta de addons de Odoo 18, o
+1. Clonar el repositorio dentro de la carpeta de addons de Odoo 19, o
    añadir su ruta al parámetro `addons-path` de la configuración.
 2. Actualizar la lista de aplicaciones desde el menú **Aplicaciones**.
 3. Instalar el módulo deseado desde la misma interfaz.

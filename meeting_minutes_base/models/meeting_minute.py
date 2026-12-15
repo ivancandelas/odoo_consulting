@@ -146,10 +146,10 @@ class MeetingMinute(models.Model):
         compute="_compute_has_legacy_next_meeting_data",
     )
 
-    _sql_constraints = [
-        ("meeting_minute_name_uniq", "unique(name, company_id)",
-         "El folio del acta debe ser único por compañía."),
-    ]
+    _meeting_minute_name_uniq = models.Constraint(
+        "unique(name, company_id)",
+        "El folio del acta debe ser único por compañía.",
+    )
 
     # ------------------------------------------------------------------
     # Computes

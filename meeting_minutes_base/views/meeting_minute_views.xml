@@ -257,7 +257,7 @@
                 <separator/>
                 <filter string="Este mes" name="this_month"
                         domain="[('scheduled_date','&gt;=', (context_today().replace(day=1)).strftime('%Y-%m-%d'))]"/>
-                <group expand="0" string="Agrupar por">
+                <group>
                     <filter string="Estado" name="group_state" context="{'group_by':'state'}"/>
                     <filter string="Responsable" name="group_user" context="{'group_by':'user_id'}"/>
                     <filter string="Cliente" name="group_partner" context="{'group_by':'partner_id'}"/>

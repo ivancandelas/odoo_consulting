@@ -7,7 +7,7 @@
         <field name="inherit_id" ref="project.view_task_form2"/>
         <field name="arch" type="xml">
 
-            <xpath expr="//div[hasclass('oe_title')]" position="inside">
+            <xpath expr="//field[@name='name']/ancestor::div[1]" position="after">
                 <div class="text-muted small mt-1"
                      invisible="not meeting_minute_id and not meeting_minute_commitment_id">
                     <i class="fa fa-file-text-o me-1" title="Acta de origen"/>

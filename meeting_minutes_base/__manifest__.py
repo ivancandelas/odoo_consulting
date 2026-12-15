@@ -1,7 +1,7 @@
 {
     "name": "Actas de Reunión - Base",
     "summary": "Gestión de actas de reunión con cliente: asistentes, compromisos, estados, seguimientos.",
-    "version": "18.0.1.2.0",
+    "version": "19.0.1.2.0",
     "license": "LGPL-3",
     "author": "Ivan Candelas",
     "website": "https://nxscore.mx",

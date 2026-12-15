@@ -5,7 +5,7 @@ from odoo import api, models
 class ReportHourWalletConsumption(models.AbstractModel):
     """Builder de valores para el QWeb de consumo de bolsas.
 
-    Odoo 18 toma el diccionario que retorna `_get_report_values` como contexto
+    Odoo toma el diccionario que retorna `_get_report_values` como contexto
     de renderizado; es el mecanismo canónico para exponer `data` al template.
     """
 
