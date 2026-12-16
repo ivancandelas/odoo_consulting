@@ -337,6 +337,22 @@ class TestExtensionsAndAlerts(HourWalletCase):
             with self.assertRaises(UserError):
                 line.date = "2026-12-14"
 
+    def test_timesheet_analysis(self):
+        """Las búsquedas del análisis de horas heredan los filtros de bolsa."""
+        with freeze_time("2026-11-15"):
+            wallet = self.wallet()
+            self.line(wallet, 2)
+        self.env.flush_all()
+        Report = self.env["timesheets.analysis.report"]
+        data = Report._read_group(
+            [("hour_wallet_id", "=", wallet.id)], aggregates=["unit_amount:sum"]
+        )
+        self.assertEqual(data[0][0], 2)
+        for view in self.env["ir.ui.view"].search(
+            [("model", "=", Report._name), ("type", "=", "search")]
+        ):
+            view._check_xml()
+
     def test_report(self):
         with freeze_time("2026-11-15"):
             wallet = self.wallet(allow_non_consuming=True, rounding_mode="request")
