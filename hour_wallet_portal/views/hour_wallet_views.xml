@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_hour_wallet_form_portal" model="ir.ui.view">
+        <field name="name">hour.wallet.form.portal</field>
+        <field name="model">hour.wallet</field>
+        <field name="inherit_id" ref="hour_wallet.view_hour_wallet_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='allow_overdraft']" position="before">
+                <field name="portal_visible"/>
+            </xpath>
+        </field>
+    </record>
+
+</odoo>

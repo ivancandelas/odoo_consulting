@@ -24,6 +24,7 @@ Módulos disponibles
 | Módulo | Descripción |
 | --- | --- |
 | [hour_wallet](hour_wallet) | Gestión de bolsas de horas vendidas a clientes: saldo, vigencia, alertas y reportes de consumo. |
+| [hour_wallet_portal](hour_wallet_portal) | Portal del cliente: consulta de sus bolsas de horas, detalle de consumo y descarga del reporte. |
 | [meeting_minutes_base](meeting_minutes_base) | Actas de reunión con ciclo de vida, asistentes, compromisos y trazabilidad entre reuniones. |
 | [meeting_minutes_project](meeting_minutes_project) | Integración de actas con proyectos: convierte compromisos en tareas. |
 | [meeting_minutes_calendar](meeting_minutes_calendar) | Integración de actas con el calendario: el evento agenda, el acta documenta. |

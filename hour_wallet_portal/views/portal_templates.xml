@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <template id="portal_breadcrumbs_hour_wallet" inherit_id="portal.portal_breadcrumbs" priority="40">
+        <xpath expr="//ol[hasclass('o_portal_submenu')]" position="inside">
+            <li t-if="page_name == 'hour_wallet'" t-attf-class="breadcrumb-item #{'' if wallet else 'active'}">
+                <a t-if="wallet" href="/my/hour_wallets">Bolsas de horas</a>
+                <t t-else="">Bolsas de horas</t>
+            </li>
+            <li t-if="page_name == 'hour_wallet' and wallet" class="breadcrumb-item active">
+                <t t-out="wallet.name"/>
+            </li>
+        </xpath>
+    </template>
+
+    <template id="portal_my_home_hour_wallet" inherit_id="portal.portal_my_home" priority="40">
+        <xpath expr="//div[hasclass('o_portal_docs')]" position="before">
+            <t t-set="portal_service_category_enable" t-value="True"/>
+        </xpath>
+        <div id="portal_service_category" position="inside">
+            <t t-call="portal.portal_docs_entry">
+                <t t-set="icon" t-value="'/hr_timesheet/static/img/timesheet.svg'"/>
+                <t t-set="title">Bolsas de horas</t>
+                <t t-set="text">Consulte su saldo y el detalle de su consumo</t>
+                <t t-set="url" t-value="'/my/hour_wallets'"/>
+                <t t-set="placeholder_count" t-value="'hour_wallet_count'"/>
+            </t>
+        </div>
+    </template>
+
+    <template id="portal_my_hour_wallets" name="Mis bolsas de horas">
+        <t t-call="portal.portal_layout">
+            <t t-set="breadcrumbs_searchbar" t-value="True"/>
+            <t t-call="portal.portal_searchbar">
+                <t t-set="title">Bolsas de horas</t>
+            </t>
+            <div t-if="not wallets" class="alert alert-info" role="alert">
+                No hay bolsas de horas para mostrar.
+            </div>
+            <t t-if="wallets" t-call="portal.portal_table">
+                <thead>
+                    <tr>
+                        <th>Bolsa</th>
+                        <th>Vigencia</th>
+                        <th class="text-end">Horas</th>
+                        <th class="text-end">Consumidas</th>
+                        <th class="text-end">Disponibles</th>
+                        <th class="text-end">Estado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr t-foreach="wallets" t-as="w">
+                        <td>
+                            <a t-attf-href="/my/hour_wallet/#{w.id}"><t t-out="w.name"/></a>
+                            <div class="text-muted small" t-out="w.description or ''"/>
+                        </td>
+                        <td>
+                            <span t-field="w.date_start"/>
+                            <t t-if="w.date_end"> a <span t-field="w.date_end"/></t>
+                        </td>
+                        <td class="text-end" t-out="'%.2f' % w.hours_total"/>
+                        <td class="text-end" t-out="'%.2f' % w.hours_consumed"/>
+                        <td class="text-end" t-out="'%.2f' % w.hours_available"/>
+                        <td class="text-end" t-out="states.get(w.state)"/>
+                    </tr>
+                </tbody>
+            </t>
+        </t>
+    </template>
+
+    <template id="portal_hour_wallet_lines" name="Detalle de horas">
+        <div class="table-responsive">
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Persona</th>
+                        <th>Proyecto / Tarea</th>
+                        <th>Descripción</th>
+                        <th class="text-end">Horas</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr t-foreach="lines" t-as="line">
+                        <td><span t-field="line.date"/></td>
+                        <td t-out="line.employee_id.name or line.user_id.name or ''"/>
+                        <td>
+                            <t t-out="line.project_id.name or ''"/>
+                            <t t-if="line.task_id"> / <t t-out="line.task_id.name"/></t>
+                        </td>
+                        <td t-out="line.name or ''"/>
+                        <td class="text-end" t-out="'%.2f' % line.unit_amount"/>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </template>
+
+    <template id="portal_my_hour_wallet" name="Bolsa de horas">
+        <t t-call="portal.portal_layout">
+            <div class="d-flex justify-content-between align-items-start mt-3 mb-3">
+                <div>
+                    <h3 class="mb-0" t-out="wallet.name"/>
+                    <div class="text-muted" t-out="wallet.description or ''"/>
+                </div>
+                <a class="btn btn-primary" t-attf-href="/my/hour_wallet/#{wallet.id}?report=1">
+                    <i class="fa fa-download me-1" role="img" aria-label="Descargar"/>Descargar PDF
+                </a>
+            </div>
+            <div class="row mb-4">
+                <div class="col-6 col-md-3"><div class="text-muted small">Horas</div>
+                    <strong t-out="'%.2f' % wallet.hours_total"/>
+                    <div t-if="wallet.hours_authorized" class="small text-muted">
+                        incluye <t t-out="'%.2f' % wallet.hours_authorized"/> adicionales
+                    </div>
+                </div>
+                <div class="col-6 col-md-3"><div class="text-muted small">Consumidas</div>
+                    <strong t-out="'%.2f' % wallet.hours_consumed"/>
+                    <div t-if="wallet.rounding_mode != 'none'" class="small text-muted">
+                        tiempo real: <t t-out="'%.2f' % wallet.hours_real"/>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3"><div class="text-muted small">Disponibles</div>
+                    <strong t-out="'%.2f' % wallet.hours_available"/></div>
+                <div class="col-6 col-md-3"><div class="text-muted small">Estado</div>
+                    <strong t-out="states.get(wallet.state)"/>
+                    <div t-if="wallet.date_end" class="small text-muted">
+                        vence el <span t-field="wallet.date_end"/>
+                    </div>
+                </div>
+            </div>
+            <h5>Detalle de consumo</h5>
+            <p t-if="not charged" class="text-muted">Sin consumos registrados.</p>
+            <t t-if="charged" t-call="hour_wallet_portal.portal_hour_wallet_lines">
+                <t t-set="lines" t-value="charged"/>
+            </t>
+            <t t-if="included">
+                <h5 class="mt-4">Trabajo incluido, sin cargo a la bolsa</h5>
+                <t t-call="hour_wallet_portal.portal_hour_wallet_lines">
+                    <t t-set="lines" t-value="included"/>
+                </t>
+            </t>
+        </t>
+    </template>
+
+</odoo>
