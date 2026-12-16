@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_hour_wallet_form_time_rules" model="ir.ui.view">
+        <field name="name">hour.wallet.form.time.rules</field>
+        <field name="model">hour.wallet</field>
+        <field name="inherit_id" ref="hour_wallet.view_hour_wallet_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='rules']" position="inside">
+                <separator string="Por tipo de hora"/>
+                <p class="text-muted">
+                    Los tipos que no estén aquí siguen las reglas de la bolsa. El redondeo
+                    recalcula toda la bolsa; «Sin cargo» aplica a las horas nuevas.
+                </p>
+                <field name="time_rule_ids">
+                    <list editable="bottom">
+                        <field name="time_type_id" options="{'no_create': True}"/>
+                        <field name="no_charge"/>
+                        <field name="rounding_mode"/>
+                        <field name="rounding_minimum"
+                               invisible="rounding_mode not in ('request', 'line')"/>
+                        <field name="rounding_step"
+                               invisible="rounding_mode not in ('request', 'line')"/>
+                    </list>
+                </field>
+            </xpath>
+            <xpath expr="//field[@name='timesheet_ids']/list/field[@name='name']" position="after">
+                <field name="time_type_id" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_hour_wallet_type_form_time_rules" model="ir.ui.view">
+        <field name="name">hour.wallet.type.form.time.rules</field>
+        <field name="model">hour.wallet.type</field>
+        <field name="inherit_id" ref="hour_wallet.view_hour_wallet_type_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="inside">
+                <separator string="Por tipo de hora"/>
+                <field name="time_rule_ids">
+                    <list editable="bottom">
+                        <field name="time_type_id" options="{'no_create': True}"/>
+                        <field name="no_charge"/>
+                        <field name="rounding_mode"/>
+                        <field name="rounding_minimum"
+                               invisible="rounding_mode not in ('request', 'line')"/>
+                        <field name="rounding_step"
+                               invisible="rounding_mode not in ('request', 'line')"/>
+                    </list>
+                </field>
+            </xpath>
+        </field>
+    </record>
+
+</odoo>

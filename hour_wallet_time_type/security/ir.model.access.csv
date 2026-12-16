@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_hour_wallet_time_rule_user,hour.wallet.time.rule.user,model_hour_wallet_time_rule,hour_wallet.group_hour_wallet_user,1,0,0,0
+access_hour_wallet_time_rule_manager,hour.wallet.time.rule.manager,model_hour_wallet_time_rule,hour_wallet.group_hour_wallet_manager,1,1,1,1
