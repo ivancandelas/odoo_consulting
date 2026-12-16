@@ -323,18 +323,33 @@ class AccountAnalyticLine(models.Model):
                 line.invalidate_recordset()
                 wallet.invalidate_recordset()
 
+    def _wallet_affected_by(self, vals):
+        """Si el cambio puede mover el saldo o la vigencia de la hora.
+
+        Sólo para los campos que importan según las reglas de la bolsa; los
+        demás se validan siempre.
+        """
+        self.ensure_one()
+        wallet = self.hour_wallet_id
+        return ("date" in vals and wallet.use_work_date) or (
+            "task_id" in vals and wallet.has_rounding
+        )
+
     def write(self, vals):
         if "hour_wallet_id" in vals:
             self._check_wallet_reassignment_allowed(vals["hour_wallet_id"])
+            if not vals["hour_wallet_id"] and "consumes_wallet" not in vals:
+                # «Sin cargo» es de esa bolsa; la hora queda libre para otra.
+                vals = dict(vals, consumes_wallet=True)
         tracked = ("hour_wallet_id", "unit_amount", "is_billable", "consumes_wallet")
         before = {}
         if any(k in vals for k in tracked):
             for line in self:
                 before[line.id] = (line.hour_wallet_id, line.unit_amount)
-        elif "date" in vals:
-            # Sólo importa en las bolsas que validan la fecha del trabajo.
+        else:
+            # sudo: quien captura horas puede no tener acceso a las bolsas.
             for line in self.sudo():
-                if line.hour_wallet_id.use_work_date:
+                if line.hour_wallet_id and line._wallet_affected_by(vals):
                     before[line.id] = (line.hour_wallet_id, line.unit_amount)
         res = super().write(vals)
         if "hour_wallet_id" in vals or "consumes_wallet" in vals:

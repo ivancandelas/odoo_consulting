@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     "name": "Hour Wallet - Portal del cliente",
-    "version": "18.0.1.0.0",
+    "version": "18.0.1.0.1",
     "summary": "El cliente consulta en el portal sus bolsas de horas y descarga su reporte.",
     "author": "Ivan Candelas",
     "website": "https://nxscore.mx",

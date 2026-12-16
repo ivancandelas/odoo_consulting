@@ -130,6 +130,7 @@ class HourWallet(models.Model):
         digits=(12, 2),
         help="Tiempo registrado con cargo a la bolsa, antes de mínimos y fracciones.",
     )
+    has_rounding = fields.Boolean(compute="_compute_has_rounding")
     hours_included = fields.Float(
         string="Horas sin cargo",
         compute="_compute_hours_consumed",
@@ -263,6 +264,11 @@ class HourWallet(models.Model):
                 parts.append(rec.partner_id.display_name)
             rec.display_name = " - ".join(p for p in parts if p)
 
+    @api.depends("rounding_mode")
+    def _compute_has_rounding(self):
+        for rec in self:
+            rec.has_rounding = rec.rounding_mode != "none"
+
     @api.depends("hours_purchased", "extension_ids.hours")
     def _compute_hours_total(self):
         for rec in self:
@@ -319,7 +325,7 @@ class HourWallet(models.Model):
             rec.hours_included = float_round(
                 included_by_wallet.get(rec.id, 0.0), precision_digits=2
             )
-            if rec.rounding_mode != "none" and rec.hours_real:
+            if rec.has_rounding and rec.hours_real:
                 billable, non_billable = rec._rounded_consumption()
             consumed = billable + non_billable
             rec.hours_consumed_billable = float_round(billable, precision_digits=2)
@@ -344,6 +350,14 @@ class HourWallet(models.Model):
                 and rec.hours_available > 0
             )
 
+    def _rounding_rule(self, line):
+        """(ámbito, modo, mínimo, fracción) que aplica a una hora.
+
+        Las horas de ámbitos distintos no se suman para redondear.
+        """
+        self.ensure_one()
+        return False, self.rounding_mode, self.rounding_minimum, self.rounding_step
+
     def _rounded_consumption(self):
         """(facturables, no facturables) con mínimos y fracciones.
 
@@ -355,23 +369,28 @@ class HourWallet(models.Model):
         for line in self.env["account.analytic.line"].search(
             [("hour_wallet_id", "=", self._origin.id or self.id), ("consumes_wallet", "=", True)]
         ):
-            group = groups.setdefault(line._wallet_rounding_key(self.rounding_mode), [0.0, 0.0])
+            rule = self._rounding_rule(line)
+            group = groups.setdefault(
+                (rule, line._wallet_rounding_key(rule[1])), [0.0, 0.0]
+            )
             group[0 if line.is_billable else 1] += line.unit_amount
         billable = non_billable = 0.0
-        for amount, other in groups.values():
-            extra = self._round_hours(amount + other) - (amount + other)
+        for ((_scope, mode, minimum, step), _key), (amount, other) in groups.items():
+            total = amount + other
+            extra = 0.0
+            if mode != "none":
+                extra = self._round_hours(total, minimum, step) - total
             billable += amount + (extra if amount else 0.0)
             non_billable += other + (0.0 if amount else extra)
         return billable, non_billable
 
-    def _round_hours(self, hours):
-        """Aplica el mínimo y la fracción de la bolsa a un total de horas."""
-        self.ensure_one()
+    @api.model
+    def _round_hours(self, hours, minimum, step):
+        """Aplica un mínimo y una fracción, en minutos, a un total de horas."""
         if hours <= 0:
             return hours
         # En minutos enteros: 0.1 h no es exacto en punto flotante.
-        minutes = max(round(hours * 60), self.rounding_minimum)
-        step = self.rounding_step
+        minutes = max(round(hours * 60), minimum)
         return -(-minutes // step) * step / 60.0
 
     @api.depends("timesheet_ids")
