@@ -35,5 +35,11 @@
             <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
         </record>
 
+        <record id="hour_wallet_extension_company_rule" model="ir.rule">
+            <field name="name">Horas adicionales: multi-compañía</field>
+            <field name="model_id" ref="model_hour_wallet_extension"/>
+            <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+        </record>
+
     </data>
 </odoo>

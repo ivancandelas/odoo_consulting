@@ -15,6 +15,7 @@
                        optional="show"
                        options="{'no_create': True}"/>
                 <field name="is_billable" optional="show"/>
+                <field name="consumes_wallet" optional="hide"/>
                 <field name="wallet_available_hours"
                        optional="hide"
                        widget="float_time"
@@ -36,11 +37,29 @@
                 <field name="hour_wallet_id"
                        options="{'no_create': True}"/>
                 <field name="is_billable"/>
+                <field name="wallet_allow_non_consuming" invisible="1"/>
+                <field name="consumes_wallet"
+                       invisible="not wallet_allow_non_consuming"/>
                 <field name="wallet_available_hours"
                        widget="float_time"
                        string="Saldo disponible en bolsa"
                        invisible="not hour_wallet_id"/>
                 <field name="wallet_partner_id" invisible="1"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="hr_timesheet_line_search_wallet" model="ir.ui.view">
+        <field name="name">hr.timesheet.line.search.wallet</field>
+        <field name="model">account.analytic.line</field>
+        <field name="inherit_id" ref="hr_timesheet.hr_timesheet_line_search"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='month']" position="before">
+                <filter name="without_wallet" string="Horas sin bolsa"
+                        domain="[('project_id', '!=', False), ('hour_wallet_id', '=', False)]"/>
+                <filter name="wallet_no_charge" string="Sin cargo a la bolsa"
+                        domain="[('hour_wallet_id', '!=', False), ('consumes_wallet', '=', False)]"/>
+                <separator/>
             </xpath>
         </field>
     </record>

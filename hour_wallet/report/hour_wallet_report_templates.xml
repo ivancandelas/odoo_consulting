@@ -55,6 +55,18 @@
                                 <td><strong>Consumo en el período</strong></td>
                                 <td><span t-out="'%.2f' % wd['period_hours']"/></td>
                             </tr>
+                            <tr t-if="w.hours_authorized or w.hours_included">
+                                <td><strong>Horas adicionales autorizadas</strong></td>
+                                <td><span t-out="'%.2f' % w.hours_authorized"/></td>
+                                <td><strong>Horas sin cargo</strong></td>
+                                <td><span t-out="'%.2f' % w.hours_included"/></td>
+                            </tr>
+                            <tr t-if="w.rounding_mode != 'none'">
+                                <td><strong>Tiempo real</strong></td>
+                                <td><span t-out="'%.2f' % w.hours_real"/></td>
+                                <td><strong>Ajuste por mínimos y fracciones</strong></td>
+                                <td><span t-out="'%.2f' % (w.hours_consumed - w.hours_real)"/></td>
+                            </tr>
                             <tr>
                                 <td><strong>Inicio</strong></td>
                                 <td><span t-out="w.date_start"/></td>
@@ -127,6 +139,41 @@
                         <p t-if="not wd['lines']" class="text-muted">
                             Sin consumos registrados en el período.
                         </p>
+
+                        <t t-if="wd['included_lines']">
+                            <h4 class="mt16">Trabajo incluido, sin cargo a la bolsa</h4>
+                            <table class="table table-sm table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>Fecha</th>
+                                        <th>Usuario</th>
+                                        <th>Proyecto / Tarea</th>
+                                        <th>Descripción</th>
+                                        <th class="text-end">Horas</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-foreach="wd['included_lines']" t-as="line">
+                                        <td><span t-out="line.date"/></td>
+                                        <td><span t-out="line.employee_id.name or line.user_id.name or ''"/></td>
+                                        <td>
+                                            <span t-out="line.project_id.name or ''"/>
+                                            <t t-if="line.task_id"> / <span t-out="line.task_id.name"/></t>
+                                        </td>
+                                        <td><span t-out="line.name or ''"/></td>
+                                        <td class="text-end">
+                                            <span t-out="'%.2f' % line.unit_amount"/>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td colspan="4" class="text-end"><strong>Total sin cargo</strong></td>
+                                        <td class="text-end">
+                                            <strong><span t-out="'%.2f' % wd['period_hours_included']"/></strong>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </t>
                     </t>
 
                     <div class="mt32">

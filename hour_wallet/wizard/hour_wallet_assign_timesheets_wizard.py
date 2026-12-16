@@ -117,7 +117,9 @@ class HourWalletAssignTimesheetsWizard(models.TransientModel):
     @api.depends("line_ids.unit_amount")
     def _compute_total_selected_hours(self):
         for wiz in self:
-            wiz.total_selected_hours = sum(wiz.line_ids.mapped("unit_amount"))
+            wiz.total_selected_hours = sum(
+                wiz.line_ids.filtered("consumes_wallet").mapped("unit_amount")
+            )
 
     @api.depends("total_selected_hours", "wallet_id")
     def _compute_overdraft_preview(self):
@@ -176,7 +178,7 @@ class HourWalletAssignTimesheetsWizard(models.TransientModel):
             ("date", ">=", date_from),
             ("date", "<=", date_to),
             ("project_id", "!=", False),
-        ]
+        ] + wallet._work_date_domain()
         if restrict_to_project and wallet.project_id:
             domain.append(("project_id", "=", wallet.project_id.id))
         elif wallet.partner_id:
@@ -210,7 +212,7 @@ class HourWalletAssignTimesheetsWizard(models.TransientModel):
             ("date", ">=", self.date_from),
             ("date", "<=", self.date_to),
             ("project_id", "!=", False),
-        ]
+        ] + self.wallet_id._work_date_domain()
         if self.restrict_to_project and self.project_id:
             domain.append(("project_id", "=", self.project_id.id))
         elif self.partner_id:

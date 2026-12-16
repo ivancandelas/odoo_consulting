@@ -15,6 +15,7 @@ profesionales que venden horas por paquetes o suscripciones.
 * [Uso](#uso)
   * [Crear una bolsa](#crear-una-bolsa)
   * [Registrar consumo](#registrar-consumo)
+  * [Reglas opcionales](#reglas-opcionales)
   * [Seguimiento y alertas](#seguimiento-y-alertas)
   * [Reportes para el cliente](#reportes-para-el-cliente)
 * [Créditos](#créditos)
@@ -65,6 +66,27 @@ el tiempo.
 El usuario puede cambiar la bolsa sugerida o fijar una distinta. Si
 la carga excede el saldo disponible y la bolsa no permite sobreuso,
 el sistema rechaza la operación con un mensaje claro.
+
+Reglas opcionales
+-----------------
+
+Todas vienen apagadas. Se activan en la pestaña **Reglas** de cada bolsa,
+o en su **tipo**, que las propone a las bolsas nuevas.
+
+| Regla | Qué hace |
+| --- | --- |
+| Validar por fecha del trabajo | El trabajo debe caer en la vigencia, y se puede capturar durante los días de gracia. |
+| Permitir horas sin cargo | Horas que no descuentan saldo (garantía, soporte incluido) y se reportan aparte. |
+| Permitir correcciones | Un administrador corrige consumos de una bolsa cerrada o vencida, con motivo en el historial. |
+| Redondeo | Mínimo y fracción en minutos, por solicitud (tarea) o por registro. La hoja de horas conserva el tiempo real. |
+
+Además:
+
+* **Horas adicionales:** las que el cliente autoriza se suman al saldo, con
+  quién, cuándo y su comprobante.
+* **Avisar al cliente:** las alertas llegan también por correo a sus contactos.
+* **Asignar bolsa automáticamente** (en el proyecto): las horas creadas sin
+  bolsa toman la que les corresponde por cliente y fecha.
 
 Seguimiento y alertas
 ---------------------

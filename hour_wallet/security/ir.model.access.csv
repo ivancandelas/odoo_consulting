@@ -5,3 +5,6 @@ access_hour_wallet_type_user,hour.wallet.type.user,model_hour_wallet_type,group_
 access_hour_wallet_type_manager,hour.wallet.type.manager,model_hour_wallet_type,group_hour_wallet_manager,1,1,1,1
 access_hour_wallet_report_wizard,hour.wallet.report.wizard,model_hour_wallet_report_wizard,group_hour_wallet_user,1,1,1,1
 access_hour_wallet_assign_timesheets_wizard,hour.wallet.assign.timesheets.wizard,model_hour_wallet_assign_timesheets_wizard,group_hour_wallet_user,1,1,1,1
+access_hour_wallet_extension_user,hour.wallet.extension.user,model_hour_wallet_extension,group_hour_wallet_user,1,0,0,0
+access_hour_wallet_extension_manager,hour.wallet.extension.manager,model_hour_wallet_extension,group_hour_wallet_manager,1,1,1,1
+access_hour_wallet_correction_wizard,hour.wallet.correction.wizard,model_hour_wallet_correction_wizard,group_hour_wallet_manager,1,1,1,1

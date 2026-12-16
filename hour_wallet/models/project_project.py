@@ -14,6 +14,11 @@ class ProjectProject(models.Model):
         ]""",
         help="Bolsa sugerida automáticamente al imputar horas en este proyecto.",
     )
+    auto_assign_wallet = fields.Boolean(
+        string="Asignar bolsa automáticamente",
+        help="Al guardar una hora sin bolsa, se le asigna la bolsa activa que le "
+             "corresponde. Si hay más de una posible, o no la admite, queda sin bolsa.",
+    )
     hour_wallet_ids = fields.One2many(
         "hour.wallet", "project_id", string="Bolsas del proyecto"
     )
