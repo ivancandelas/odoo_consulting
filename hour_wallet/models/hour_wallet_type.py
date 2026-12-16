@@ -4,6 +4,7 @@ from odoo import fields, models
 
 class HourWalletType(models.Model):
     _name = "hour.wallet.type"
+    _inherit = ["hour.wallet.rules"]
     _description = "Tipo / Categoría de Bolsa de Horas"
     _order = "sequence, name"
 

@@ -163,6 +163,11 @@
                     <button name="action_open_assign_timesheets_wizard" type="object"
                             string="Asignar timesheets" class="btn-secondary"
                             invisible="state != 'active'"/>
+                    <button name="action_open_correction_wizard" type="object"
+                            string="Corregir consumo" class="btn-secondary"
+                            invisible="state == 'draft' or not allow_corrections"
+                            groups="hour_wallet.group_hour_wallet_manager"/>
+                    <field name="allow_corrections" invisible="1"/>
                     <button name="action_open_report_wizard" type="object"
                             string="Generar reporte" class="btn-secondary"
                             invisible="state == 'draft'"/>
@@ -206,9 +211,12 @@
                         <group string="Horas y vigencia">
                             <field name="hours_purchased"
                                    readonly="state not in ('draft',)"/>
+                            <field name="hours_authorized" invisible="not hours_authorized"/>
+                            <field name="hours_real" invisible="rounding_mode == 'none'"/>
                             <field name="hours_consumed"/>
                             <field name="hours_consumed_billable"/>
                             <field name="hours_consumed_non_billable"/>
+                            <field name="hours_included" invisible="not allow_non_consuming"/>
                             <field name="hours_available"/>
                             <field name="consumption_percent" widget="progressbar"/>
                             <field name="date_start"/>
@@ -231,6 +239,9 @@
                                    invisible="not alerts_enabled"/>
                             <field name="alert_days_before_expiration"
                                    invisible="not alerts_enabled"/>
+                            <field name="notify_customer" invisible="not alerts_enabled"/>
+                            <field name="notify_partner_ids" widget="many2many_tags"
+                                   invisible="not alerts_enabled or not notify_customer"/>
                             <field name="low_balance" readonly="1"/>
                         </group>
                     </group>
@@ -250,6 +261,8 @@
                                            options="{'no_quick_create': True}"/>
                                     <field name="name"/>
                                     <field name="is_billable"/>
+                                    <field name="consumes_wallet"
+                                           column_invisible="not parent.allow_non_consuming"/>
                                     <field name="unit_amount" sum="Total"
                                            widget="float_time"/>
                                     <button name="action_unlink_from_wallet"
@@ -268,6 +281,37 @@
                                             groups="hour_wallet.group_hour_wallet_manager"/>
                                 </list>
                             </field>
+                        </page>
+                        <page string="Horas adicionales" name="extensions"
+                              invisible="state == 'draft'">
+                            <field name="extension_ids">
+                                <list editable="bottom">
+                                    <field name="date"/>
+                                    <field name="hours" sum="Total"/>
+                                    <field name="authorized_by_id" options="{'no_create': True}"/>
+                                    <field name="currency_id" column_invisible="1"/>
+                                    <field name="unit_price" optional="show"/>
+                                    <field name="note"/>
+                                    <field name="evidence" filename="evidence_name"/>
+                                    <field name="evidence_name" column_invisible="1"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Reglas" name="rules"
+                              groups="hour_wallet.group_hour_wallet_manager">
+                            <group>
+                                <group string="Vigencia">
+                                    <field name="use_work_date"/>
+                                    <field name="capture_grace_days" invisible="not use_work_date"/>
+                                </group>
+                                <group string="Consumo">
+                                    <field name="allow_non_consuming"/>
+                                    <field name="allow_corrections"/>
+                                    <field name="rounding_mode"/>
+                                    <field name="rounding_minimum" invisible="rounding_mode == 'none'"/>
+                                    <field name="rounding_step" invisible="rounding_mode == 'none'"/>
+                                </group>
+                            </group>
                         </page>
                         <page string="Notas internas" name="notes">
                             <field name="note" placeholder="Notas operativas..."/>

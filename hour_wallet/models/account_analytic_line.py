@@ -50,6 +50,18 @@ class AccountAnalyticLine(models.Model):
              "muestran por separado en el reporte enviado al cliente.",
     )
 
+    consumes_wallet = fields.Boolean(
+        string="Consume bolsa",
+        default=True,
+        index=True,
+        help="Si se desmarca, la hora queda ligada a la bolsa y sale en el "
+             "reporte, pero no descuenta saldo. La bolsa debe permitir horas "
+             "sin cargo.",
+    )
+    wallet_allow_non_consuming = fields.Boolean(
+        related="hour_wallet_id.allow_non_consuming",
+    )
+
     # ------------------------------------------------------------------
     # COMPUTES / ONCHANGES
     # ------------------------------------------------------------------
@@ -77,15 +89,16 @@ class AccountAnalyticLine(models.Model):
         """Aplica la heurística de asignación automática de bolsa."""
         self.ensure_one()
         Wallet = self.env["hour.wallet"].sudo()
+        date = self.date or fields.Date.context_today(self)
         # 1) Bolsa sugerida de la tarea
         if self.task_id and self.task_id.hour_wallet_id:
             candidate = self.task_id.hour_wallet_id
-            if candidate.state == "active":
+            if candidate.state == "active" and candidate._covers_date(date):
                 return candidate
         # 2) Bolsa por defecto del proyecto
         if self.project_id and self.project_id.default_hour_wallet_id:
             candidate = self.project_id.default_hour_wallet_id
-            if candidate.state == "active":
+            if candidate.state == "active" and candidate._covers_date(date):
                 return candidate
         # 3) Única bolsa activa del partner
         partner = self.wallet_partner_id
@@ -94,14 +107,34 @@ class AccountAnalyticLine(models.Model):
             # Si hay proyecto, priorizar bolsas del mismo proyecto
             if self.project_id:
                 by_project = Wallet.search(
-                    domain + [("project_id", "=", self.project_id.id)], limit=2
-                )
+                    domain + [("project_id", "=", self.project_id.id)]
+                ).filtered(lambda w: w._covers_date(date))
                 if len(by_project) == 1:
                     return by_project
-            candidates = Wallet.search(domain, limit=2)
+            candidates = Wallet.search(domain).filtered(lambda w: w._covers_date(date))
             if len(candidates) == 1:
                 return candidates
         return Wallet.browse()
+
+    @api.depends_context("hour_wallet_details")
+    def _compute_display_name(self):
+        super()._compute_display_name()
+        if self.env.context.get("hour_wallet_details"):
+            # Para elegir un registro entre varios de la misma tarea.
+            for line in self:
+                line.display_name = "%s · %s · %.2f h" % (
+                    line.date, line.name or "", line.unit_amount
+                )
+
+    def _wallet_rounding_key(self, mode):
+        """Registros que se redondean juntos: los de la misma solicitud.
+
+        Aquí la solicitud es la tarea; otros módulos pueden usar la suya.
+        """
+        self.ensure_one()
+        if mode == "request" and self.task_id:
+            return ("task", self.task_id.id)
+        return ("line", self.id)
 
     # ------------------------------------------------------------------
     # VALIDACIONES
@@ -232,6 +265,7 @@ class AccountAnalyticLine(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         lines = super().create(vals_list)
+        lines._check_non_consuming()
         deltas = {}
         for line in lines:
             if line.hour_wallet_id and line.unit_amount:
@@ -247,19 +281,64 @@ class AccountAnalyticLine(models.Model):
                 "hours_consumed_non_billable",
                 "hours_available",
             ])
-        for wallet, delta in deltas.items():
-            wallet._check_consumption_allowed(0.0)  # re-valida estado tras update
+        for wallet in deltas:
+            # re-valida estado tras update
+            own = lines.filtered(lambda line: line.hour_wallet_id == wallet)
+            wallet._check_consumption_allowed(
+                0.0, line=own, check_balance=any(own.mapped("consumes_wallet"))
+            )
+        lines._auto_assign_wallet()
         return lines
+
+    def _check_non_consuming(self):
+        # sudo: quien captura horas puede no tener acceso a las bolsas.
+        for line in self.sudo():
+            if (
+                line.hour_wallet_id
+                and not line.consumes_wallet
+                and not line.hour_wallet_id.allow_non_consuming
+            ):
+                raise UserError(
+                    _("La bolsa '%s' no permite horas sin cargo.")
+                    % line.hour_wallet_id.display_name
+                )
+
+    def _auto_assign_wallet(self):
+        """Asigna la bolsa al guardar, en los proyectos que lo piden.
+
+        Nunca impide registrar el tiempo: si la bolsa no lo admite (saldo,
+        vigencia), la hora queda sin bolsa.
+        """
+        # sudo: quien captura horas puede no tener acceso a las bolsas.
+        for line in self.sudo():
+            if line.hour_wallet_id or not line.project_id.auto_assign_wallet:
+                continue
+            wallet = line._default_wallet_for_line()
+            if not wallet:
+                continue
+            try:
+                with self.env.cr.savepoint():
+                    line.write({"hour_wallet_id": wallet.id})
+            except UserError:
+                line.invalidate_recordset()
+                wallet.invalidate_recordset()
 
     def write(self, vals):
         if "hour_wallet_id" in vals:
             self._check_wallet_reassignment_allowed(vals["hour_wallet_id"])
-        tracked = ("hour_wallet_id", "unit_amount", "is_billable")
+        tracked = ("hour_wallet_id", "unit_amount", "is_billable", "consumes_wallet")
         before = {}
         if any(k in vals for k in tracked):
             for line in self:
                 before[line.id] = (line.hour_wallet_id, line.unit_amount)
+        elif "date" in vals:
+            # Sólo importa en las bolsas que validan la fecha del trabajo.
+            for line in self.sudo():
+                if line.hour_wallet_id.use_work_date:
+                    before[line.id] = (line.hour_wallet_id, line.unit_amount)
         res = super().write(vals)
+        if "hour_wallet_id" in vals or "consumes_wallet" in vals:
+            self._check_non_consuming()
         if before:
             touched = self.env["hour.wallet"]
             for line in self:
@@ -275,6 +354,14 @@ class AccountAnalyticLine(models.Model):
                 "hours_available",
             ])
             # Valida cada bolsa tocada (detecta agotamiento / vencimiento).
+            check_date = "hour_wallet_id" in vals or "date" in vals
+            if not any(k in vals for k in tracked):
+                touched = touched.sudo()
             for wallet in touched:
-                wallet._check_consumption_allowed(0.0)
+                own = self.filtered(lambda line: line.hour_wallet_id == wallet)
+                wallet._check_consumption_allowed(
+                    0.0,
+                    line=own if check_date else None,
+                    check_balance=not own or any(own.mapped("consumes_wallet")),
+                )
         return res

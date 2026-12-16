@@ -1,7 +1,11 @@
 # -*- coding: utf-8 -*-
+from datetime import timedelta
+
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools import float_compare, float_round
+
+from .hour_wallet_rules import RULE_FIELDS
 
 
 class HourWallet(models.Model):
@@ -13,7 +17,12 @@ class HourWallet(models.Model):
 
     _name = "hour.wallet"
     _description = "Bolsa de Horas"
-    _inherit = ["mail.thread", "mail.activity.mixin", "portal.mixin"]
+    _inherit = [
+        "mail.thread",
+        "mail.activity.mixin",
+        "portal.mixin",
+        "hour.wallet.rules",
+    ]
     _order = "date_end, name desc"
     _rec_name = "display_name"
 
@@ -98,6 +107,36 @@ class HourWallet(models.Model):
         tracking=True,
         digits=(12, 2),
     )
+    extension_ids = fields.One2many(
+        "hour.wallet.extension", "wallet_id", string="Horas adicionales",
+    )
+    hours_authorized = fields.Float(
+        string="Horas adicionales autorizadas",
+        compute="_compute_hours_total",
+        store=True,
+        digits=(12, 2),
+    )
+    hours_total = fields.Float(
+        string="Horas totales",
+        compute="_compute_hours_total",
+        store=True,
+        digits=(12, 2),
+        help="Contratadas más adicionales autorizadas.",
+    )
+    hours_real = fields.Float(
+        string="Tiempo real",
+        compute="_compute_hours_consumed",
+        store=True,
+        digits=(12, 2),
+        help="Tiempo registrado con cargo a la bolsa, antes de mínimos y fracciones.",
+    )
+    hours_included = fields.Float(
+        string="Horas sin cargo",
+        compute="_compute_hours_consumed",
+        store=True,
+        digits=(12, 2),
+        help="Horas registradas que no descuentan de la bolsa.",
+    )
     hours_consumed = fields.Float(
         string="Horas consumidas",
         compute="_compute_hours_consumed",
@@ -181,6 +220,18 @@ class HourWallet(models.Model):
         string="Días alerta pre-vencimiento",
         default=7,
     )
+    notify_customer = fields.Boolean(
+        string="Avisar al cliente",
+        help="Envía también un correo al cliente con cada alerta de la bolsa.",
+    )
+    notify_partner_ids = fields.Many2many(
+        "res.partner",
+        "hour_wallet_notify_partner_rel",
+        "wallet_id",
+        "partner_id",
+        string="Contactos a avisar",
+        help="Si se deja vacío, se avisa al cliente de la bolsa.",
+    )
     low_balance_alert_sent = fields.Boolean(copy=False)
     expiration_alert_sent = fields.Boolean(copy=False)
     exhausted_alert_sent = fields.Boolean(copy=False)
@@ -212,33 +263,48 @@ class HourWallet(models.Model):
                 parts.append(rec.partner_id.display_name)
             rec.display_name = " - ".join(p for p in parts if p)
 
+    @api.depends("hours_purchased", "extension_ids.hours")
+    def _compute_hours_total(self):
+        for rec in self:
+            rec.hours_authorized = sum(rec.extension_ids.mapped("hours"))
+            rec.hours_total = rec.hours_purchased + rec.hours_authorized
+
     @api.depends(
         "timesheet_ids.unit_amount",
         "timesheet_ids.hour_wallet_id",
         "timesheet_ids.is_billable",
-        "hours_purchased",
+        "timesheet_ids.consumes_wallet",
+        "timesheet_ids.task_id",
+        "hours_total",
         "alert_threshold_percent",
+        "rounding_mode",
+        "rounding_minimum",
+        "rounding_step",
     )
     def _compute_hours_consumed(self):
         """Recalcula consumo, saldo, %, y flag de saldo bajo.
 
-        Se usa read_group para rendimiento en consultas por batch. El groupby
+        Se usa _read_group para rendimiento en consultas por batch. El groupby
         adicional por `is_billable` permite obtener los desgloses facturable
         y no facturable en una sola query.
         """
         billable_by_wallet = {}
         non_billable_by_wallet = {}
+        included_by_wallet = {}
         if self.ids:
-            groups = self.env["account.analytic.line"].read_group(
+            groups = self.env["account.analytic.line"]._read_group(
                 domain=[("hour_wallet_id", "in", self.ids)],
-                fields=["unit_amount:sum"],
-                groupby=["hour_wallet_id", "is_billable"],
-                lazy=False,
+                groupby=["hour_wallet_id", "is_billable", "consumes_wallet"],
+                aggregates=["unit_amount:sum"],
             )
-            for g in groups:
-                wallet_id = g["hour_wallet_id"][0]
-                amount = g["unit_amount"] or 0.0
-                if g.get("is_billable"):
+            for wallet, is_billable, consumes, amount in groups:
+                wallet_id = wallet.id
+                amount = amount or 0.0
+                if not consumes:
+                    included_by_wallet[wallet_id] = (
+                        included_by_wallet.get(wallet_id, 0.0) + amount
+                    )
+                elif is_billable:
                     billable_by_wallet[wallet_id] = (
                         billable_by_wallet.get(wallet_id, 0.0) + amount
                     )
@@ -249,6 +315,12 @@ class HourWallet(models.Model):
         for rec in self:
             billable = billable_by_wallet.get(rec.id, 0.0)
             non_billable = non_billable_by_wallet.get(rec.id, 0.0)
+            rec.hours_real = float_round(billable + non_billable, precision_digits=2)
+            rec.hours_included = float_round(
+                included_by_wallet.get(rec.id, 0.0), precision_digits=2
+            )
+            if rec.rounding_mode != "none" and rec.hours_real:
+                billable, non_billable = rec._rounded_consumption()
             consumed = billable + non_billable
             rec.hours_consumed_billable = float_round(billable, precision_digits=2)
             rec.hours_consumed_non_billable = float_round(
@@ -256,32 +328,62 @@ class HourWallet(models.Model):
             )
             rec.hours_consumed = float_round(consumed, precision_digits=2)
             rec.hours_available = float_round(
-                rec.hours_purchased - consumed, precision_digits=2
+                rec.hours_total - consumed, precision_digits=2
             )
-            if rec.hours_purchased:
+            if rec.hours_total:
                 rec.consumption_percent = min(
-                    100.0, (consumed / rec.hours_purchased) * 100.0
+                    100.0, (consumed / rec.hours_total) * 100.0
                 )
             else:
                 rec.consumption_percent = 0.0
             remaining_pct = 100.0 - rec.consumption_percent
             rec.low_balance = bool(
                 rec.alerts_enabled
-                and rec.hours_purchased
+                and rec.hours_total
                 and remaining_pct <= rec.alert_threshold_percent
                 and rec.hours_available > 0
             )
+
+    def _rounded_consumption(self):
+        """(facturables, no facturables) con mínimos y fracciones.
+
+        El ajuste por redondeo de un grupo se carga a las facturables, salvo
+        que el grupo no tenga ninguna.
+        """
+        self.ensure_one()
+        groups = {}
+        for line in self.env["account.analytic.line"].search(
+            [("hour_wallet_id", "=", self._origin.id or self.id), ("consumes_wallet", "=", True)]
+        ):
+            group = groups.setdefault(line._wallet_rounding_key(self.rounding_mode), [0.0, 0.0])
+            group[0 if line.is_billable else 1] += line.unit_amount
+        billable = non_billable = 0.0
+        for amount, other in groups.values():
+            extra = self._round_hours(amount + other) - (amount + other)
+            billable += amount + (extra if amount else 0.0)
+            non_billable += other + (0.0 if amount else extra)
+        return billable, non_billable
+
+    def _round_hours(self, hours):
+        """Aplica el mínimo y la fracción de la bolsa a un total de horas."""
+        self.ensure_one()
+        if hours <= 0:
+            return hours
+        # En minutos enteros: 0.1 h no es exacto en punto flotante.
+        minutes = max(round(hours * 60), self.rounding_minimum)
+        step = self.rounding_step
+        return -(-minutes // step) * step / 60.0
 
     @api.depends("timesheet_ids")
     def _compute_timesheet_count(self):
         data = {}
         if self.ids:
-            groups = self.env["account.analytic.line"].read_group(
+            groups = self.env["account.analytic.line"]._read_group(
                 [("hour_wallet_id", "in", self.ids)],
                 ["hour_wallet_id"],
-                ["hour_wallet_id"],
+                ["__count"],
             )
-            data = {g["hour_wallet_id"][0]: g["hour_wallet_id_count"] for g in groups}
+            data = {wallet.id: count for wallet, count in groups}
         for rec in self:
             rec.timesheet_count = data.get(rec.id, 0)
 
@@ -317,6 +419,23 @@ class HourWallet(models.Model):
                 raise ValidationError(
                     _("La fecha de vencimiento no puede ser anterior a la fecha de inicio.")
                 )
+
+    @api.constrains("allow_non_consuming")
+    def _check_allow_non_consuming(self):
+        for rec in self:
+            if not rec.allow_non_consuming and rec.timesheet_ids.filtered(
+                lambda line: not line.consumes_wallet
+            ):
+                raise ValidationError(
+                    _("La bolsa '%s' ya tiene horas sin cargo.") % rec.display_name
+                )
+
+    @api.onchange("type_id")
+    def _onchange_type_rules(self):
+        """Propone las reglas del tipo mientras la bolsa está en borrador."""
+        if self.type_id and self.state == "draft":
+            for name in RULE_FIELDS:
+                self[name] = self.type_id[name]
 
     @api.constrains("alert_threshold_percent")
     def _check_threshold(self):
@@ -357,19 +476,67 @@ class HourWallet(models.Model):
         """
         self.ensure_one()
         projected = self.hours_consumed + (new_hours or 0.0)
-        overflow = projected - self.hours_purchased
+        overflow = projected - self.hours_total
         if float_compare(overflow, 0.0, precision_digits=2) > 0:
             return True, float_round(overflow, precision_digits=2)
         return False, 0.0
 
-    def _check_consumption_allowed(self, new_hours, line=None):
+    def _capture_deadline(self):
+        """Último día en que se puede capturar, o False si no tiene vencimiento."""
+        self.ensure_one()
+        if self.date_end and self.use_work_date:
+            return self.date_end + timedelta(days=self.capture_grace_days)
+        return self.date_end
+
+    def _covers_date(self, date):
+        """Si el trabajo de ese día puede ir a la bolsa."""
+        self.ensure_one()
+        return not self.use_work_date or not (
+            (self.date_start and date < self.date_start)
+            or (self.date_end and date > self.date_end)
+        )
+
+    def _work_date_domain(self):
+        """Dominio de horas que caen en la vigencia (vacío sin la regla)."""
+        self.ensure_one()
+        domain = []
+        if self.use_work_date and self.date_start:
+            domain.append(("date", ">=", self.date_start))
+        if self.use_work_date and self.date_end:
+            domain.append(("date", "<=", self.date_end))
+        return domain
+
+    def _is_correction(self):
+        """Si se está aplicando una corrección autorizada (ver el asistente).
+
+        El contexto no basta: lo puede mandar cualquiera.
+        """
+        self.ensure_one()
+        return bool(
+            self.env.context.get("hour_wallet_correction")
+            and self.allow_corrections
+            and self.env.user.has_group("hour_wallet.group_hour_wallet_manager")
+        )
+
+    def _check_consumption_allowed(self, new_hours, line=None, check_balance=True):
         """Valida que se pueda consumir `new_hours` adicionales.
 
         Lanza UserError si el consumo no es permitido.
         Esta API es usada por la extensión de account.analytic.line.
+
+        :param line: horas que se registran, para revisar su fecha
+        :param check_balance: False si no aumentan el consumo
         """
         self.ensure_one()
+        if not self._is_correction():
+            self._check_capture_allowed(line)
+        if check_balance:
+            self._check_balance(new_hours)
+
+    def _check_capture_allowed(self, line=None):
+        self.ensure_one()
         today = fields.Date.context_today(self)
+        deadline = self._capture_deadline()
         if self.state in ("closed",):
             raise UserError(
                 _("La bolsa '%s' está cerrada y no admite más consumos.") % self.display_name
@@ -379,14 +546,31 @@ class HourWallet(models.Model):
                 _("La bolsa '%s' está en borrador. Actívela antes de registrar consumo.")
                 % self.display_name
             )
-        if self.state == "expired" or (self.date_end and self.date_end < today):
+        if self.state == "expired" or (deadline and deadline < today):
             raise UserError(
                 _("La bolsa '%s' está vencida (fecha fin %s).")
                 % (self.display_name, self.date_end)
             )
+        for rec in line or ():
+            if not self._covers_date(rec.date):
+                raise UserError(
+                    _(
+                        "El trabajo del %(date)s está fuera de la vigencia de la bolsa "
+                        "'%(name)s' (%(start)s a %(end)s)."
+                    )
+                    % {
+                        "date": rec.date,
+                        "name": self.display_name,
+                        "start": self.date_start or "…",
+                        "end": self.date_end or "…",
+                    }
+                )
+
+    def _check_balance(self, new_hours):
+        self.ensure_one()
         # Saldo proyectado tras aplicar este cambio
         projected_consumed = self.hours_consumed + new_hours
-        overflow = projected_consumed - self.hours_purchased
+        overflow = projected_consumed - self.hours_total
         if float_compare(overflow, 0.0, precision_digits=2) > 0 and not self.allow_overdraft:
             raise UserError(
                 _(
@@ -396,7 +580,7 @@ class HourWallet(models.Model):
                 )
                 % {
                     "name": self.display_name,
-                    "p": self.hours_purchased,
+                    "p": self.hours_total,
                     "c": self.hours_consumed,
                     "a": self.hours_available,
                     "n": new_hours,
@@ -471,6 +655,17 @@ class HourWallet(models.Model):
             },
         }
 
+    def action_open_correction_wizard(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Corregir consumo"),
+            "res_model": "hour.wallet.correction.wizard",
+            "view_mode": "form",
+            "target": "new",
+            "context": {"default_wallet_id": self.id},
+        }
+
     def action_open_assign_timesheets_wizard(self):
         self.ensure_one()
         if not self._is_consumable():
@@ -504,7 +699,8 @@ class HourWallet(models.Model):
         wallets = self.search([("state", "=", "active")])
         for wallet in wallets:
             # Vencimiento
-            if wallet.date_end and wallet.date_end < today:
+            deadline = wallet._capture_deadline()
+            if deadline and deadline < today:
                 wallet.state = "expired"
                 wallet._notify_alert("expired")
                 continue
@@ -539,7 +735,7 @@ class HourWallet(models.Model):
             "low_balance": (
                 _("Saldo bajo en la bolsa"),
                 _("La bolsa %(n)s alcanzó saldo bajo: %(a).2f h disponibles de %(p).2f h.")
-                % {"n": self.display_name, "a": self.hours_available, "p": self.hours_purchased},
+                % {"n": self.display_name, "a": self.hours_available, "p": self.hours_total},
             ),
             "expiring": (
                 _("Bolsa por vencer"),
@@ -557,12 +753,26 @@ class HourWallet(models.Model):
         }
         subject, body = mapping.get(kind, (_("Alerta"), ""))
         self.message_post(body=body, subject=subject)
+        if self.notify_customer:
+            self._notify_customer(subject, body)
         if self.user_id:
             self.activity_schedule(
                 "mail.mail_activity_data_warning",
                 summary=subject,
                 note=body,
                 user_id=self.user_id.id,
+            )
+
+    def _notify_customer(self, subject, body):
+        """Envía la alerta por correo a los contactos del cliente."""
+        self.ensure_one()
+        template = self.env.ref(
+            "hour_wallet.mail_template_hour_wallet_alert", raise_if_not_found=False
+        )
+        partners = (self.notify_partner_ids or self.partner_id).filtered("email")
+        if template and partners:
+            template.with_context(alert_subject=subject, alert_body=body).send_mail(
+                self.id, email_values={"recipient_ids": [(6, 0, partners.ids)]}
             )
 
     # ==================================================================

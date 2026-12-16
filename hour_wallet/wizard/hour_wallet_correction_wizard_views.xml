@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_hour_wallet_correction_wizard_form" model="ir.ui.view">
+        <field name="name">hour.wallet.correction.wizard.form</field>
+        <field name="model">hour.wallet.correction.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Corregir consumo">
+                <group>
+                    <field name="wallet_id"/>
+                    <field name="partner_id" invisible="1"/>
+                    <field name="action"/>
+                    <field name="line_id" context="{'hour_wallet_details': True}" options="{'no_create': True, 'no_open': True}"
+                           invisible="action == 'assign'" required="action != 'assign'"/>
+                    <field name="free_line_id" context="{'hour_wallet_details': True}" options="{'no_create': True, 'no_open': True}"
+                           invisible="action != 'assign'" required="action == 'assign'"/>
+                    <field name="new_hours" widget="float_time"
+                           invisible="action != 'hours'" required="action == 'hours'"/>
+                    <field name="reason" placeholder="Queda en el historial de la bolsa"/>
+                </group>
+                <footer>
+                    <button name="action_apply" type="object" string="Corregir" class="btn-primary"/>
+                    <button special="cancel" string="Cancelar"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+</odoo>

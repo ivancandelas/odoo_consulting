@@ -75,12 +75,16 @@ class HourWalletReportWizard(models.TransientModel):
                 ],
                 order="date asc",
             )
+            included_lines = lines.filtered(lambda line: not line.consumes_wallet)
+            lines -= included_lines
             billable_lines = lines.filtered("is_billable")
             non_billable_lines = lines - billable_lines
             data.append(
                 {
                     "wallet": wallet,
                     "lines": lines,
+                    "included_lines": included_lines,
+                    "period_hours_included": sum(included_lines.mapped("unit_amount")),
                     "period_hours": sum(lines.mapped("unit_amount")),
                     "period_hours_billable": sum(
                         billable_lines.mapped("unit_amount")

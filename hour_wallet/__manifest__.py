@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     "name": "Hour Wallet - Bolsas de Horas",
-    "version": "18.0.1.0.4",
+    "version": "18.0.1.1.0",
     "summary": "Gestión de bolsas de horas vendidas a clientes con control de saldo, vigencia y reportes.",
     "description": """
 Hour Wallet
@@ -13,6 +13,8 @@ Gestiona contratos o bolsas de horas por cliente:
 * Validación de vigencia, saldo y reglas de uso.
 * Reporte QWeb periódico orientado al cliente.
 * Alertas de saldo bajo, vencimiento y agotamiento vía cron.
+* Reglas opcionales por bolsa: fecha del trabajo, horas sin cargo, mínimos y
+  fracciones, correcciones con motivo y horas adicionales autorizadas.
 * Base preparada para portal del cliente y futura integración con ventas.
 """,
     "author": "Ivan Candelas",
@@ -42,6 +44,7 @@ Gestiona contratos o bolsas de horas por cliente:
         "views/res_partner_views.xml",
         "wizard/hour_wallet_report_wizard_views.xml",
         "wizard/hour_wallet_assign_timesheets_wizard_views.xml",
+        "wizard/hour_wallet_correction_wizard_views.xml",
         "views/hour_wallet_menus.xml",
     ],
     "demo": [
