@@ -61,7 +61,7 @@
                                 <td><strong>Horas sin cargo</strong></td>
                                 <td><span t-out="'%.2f' % w.hours_included"/></td>
                             </tr>
-                            <tr t-if="w.rounding_mode != 'none'">
+                            <tr t-if="w.has_rounding">
                                 <td><strong>Tiempo real</strong></td>
                                 <td><span t-out="'%.2f' % w.hours_real"/></td>
                                 <td><strong>Ajuste por mínimos y fracciones</strong></td>

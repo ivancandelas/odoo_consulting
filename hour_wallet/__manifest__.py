@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     "name": "Hour Wallet - Bolsas de Horas",
-    "version": "19.0.1.1.0",
+    "version": "19.0.1.1.1",
     "summary": "Gestión de bolsas de horas vendidas a clientes con control de saldo, vigencia y reportes.",
     "description": """
 Hour Wallet

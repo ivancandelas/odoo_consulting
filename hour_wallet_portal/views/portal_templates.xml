@@ -116,7 +116,7 @@
                 </div>
                 <div class="col-6 col-md-3"><div class="text-muted small">Consumidas</div>
                     <strong t-out="'%.2f' % wallet.hours_consumed"/>
-                    <div t-if="wallet.rounding_mode != 'none'" class="small text-muted">
+                    <div t-if="wallet.has_rounding" class="small text-muted">
                         tiempo real: <t t-out="'%.2f' % wallet.hours_real"/>
                     </div>
                 </div>

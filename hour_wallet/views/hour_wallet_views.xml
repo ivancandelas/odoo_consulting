@@ -212,7 +212,8 @@
                             <field name="hours_purchased"
                                    readonly="state not in ('draft',)"/>
                             <field name="hours_authorized" invisible="not hours_authorized"/>
-                            <field name="hours_real" invisible="rounding_mode == 'none'"/>
+                            <field name="has_rounding" invisible="1"/>
+                            <field name="hours_real" invisible="not has_rounding"/>
                             <field name="hours_consumed"/>
                             <field name="hours_consumed_billable"/>
                             <field name="hours_consumed_non_billable"/>

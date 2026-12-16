@@ -180,9 +180,26 @@ class TestRules(HourWalletCase):
             self.assertEqual(wallet.hours_consumed, 1.2)
 
     def test_rounding_keeps_exact_fractions(self):
-        wallet = self.wallet(rounding_mode="line", rounding_minimum=6, rounding_step=6)
+        wallet = self.env["hour.wallet"]
         for tenths in range(1, 80):
-            self.assertAlmostEqual(wallet._round_hours(tenths / 10), tenths / 10)
+            self.assertAlmostEqual(wallet._round_hours(tenths / 10, 6, 6), tenths / 10)
+
+    def test_task_of_a_closed_wallet(self):
+        """Cambiar de tarea mueve el saldo si se redondea por solicitud."""
+        with freeze_time("2026-11-15"):
+            wallet, plain = self.wallet(rounding_mode="request"), self.wallet()
+            lines = [self.line(w, 0.5, task_id=self.task.id) for w in (wallet, plain)]
+            (wallet | plain).action_close()
+            with self.assertRaises(UserError):
+                lines[0].task_id = self.task2
+            lines[1].task_id = self.task2
+
+    def test_unlinked_hours_can_go_to_another_wallet(self):
+        with freeze_time("2026-11-15"):
+            line = self.line(self.wallet(allow_non_consuming=True), consumes_wallet=False)
+            line.action_unlink_from_wallet()
+            self.assertTrue(line.consumes_wallet)
+            line.hour_wallet_id = self.wallet()
 
     def test_rounding_respects_the_balance(self):
         with freeze_time("2026-11-15"):
